@@ -48,13 +48,17 @@ static int url_decode(char *s)
         if (c == '%')
         {
             if (!isxdigit((unsigned char)s[1]) || !isxdigit((unsigned char)s[2]))
+            {
                 return -1;
+            }
             char hex[3] = {s[1], s[2], '\0'};
             c = (char)strtol(hex, NULL, 16);
             s += 2;
         }
         if (c == '\r' || c == '\n' || c == '\0')
+        {
             return -1;
+        }
         *out++ = c;
     }
     *out = '\0';
@@ -67,12 +71,16 @@ static int parse_url(char *text, struct url *url)
     static char anonymous[] = "anonymous", anonymous_password[] = "anonymous";
 
     if (strncmp(text, "ftp://", 6) != 0)
+    {
         return -1;
+    }
     url->host = text + 6;
 
     char *slash = strchr(url->host, '/');
     if (slash == NULL)
+    {
         return -1;
+    }
     *slash = '\0';
     url->path = slash + 1;
 
@@ -86,7 +94,9 @@ static int parse_url(char *text, struct url *url)
         url->host = at + 1;
         char *colon = strchr(url->user, ':');
         if (colon == NULL)
+        {
             return -1;
+        }
         *colon = '\0';
         url->password = colon + 1;
     }
@@ -100,11 +110,15 @@ static int parse_url(char *text, struct url *url)
     }
 
     if (url_decode(url->user) || url_decode(url->password) || url_decode(url->path))
+    {
         return -1;
+    }
     size_t len = strlen(url->path);
     if (*url->user == '\0' || *url->host == '\0' || len == 0 || url->path[len - 1] == '/' ||
         url->port < 1 || url->port > 65535)
+    {
         return -1;
+    }
     return 0;
 }
 
@@ -157,9 +171,9 @@ static void send_string(int sockfd, char *buf)
 
     // Send a string to the server
     bytes = write(sockfd, buf, strlen(buf));
-    if (bytes > 0)
+    if (bytes > 0) {
         printf("Bytes escritos %ld\n", bytes);
-    else {
+    } else {
         perror("write()");
         exit(-1);
     }
@@ -183,7 +197,9 @@ static int ftp_read_reply(FILE *control)
         if (getline(&reply, &reply_size, control) < 0)
         {
             if (reply != NULL)
+            {
                 *reply = '\0';
+            }
             return -1;
         }
         reply[strcspn(reply, "\r\n")] = '\0';
@@ -192,7 +208,9 @@ static int ftp_read_reply(FILE *control)
         {
             if (!isdigit((unsigned char)reply[0]) || !isdigit((unsigned char)reply[1]) ||
                 !isdigit((unsigned char)reply[2]))
+            {
                 return -1;
+            }
             memcpy(code, reply, 3);
         }
     } while (strncmp(reply, code, 3) != 0 || reply[3] == '-');
@@ -205,9 +223,13 @@ static int ftp_command(FILE *control, const char *verb, const char *arg)
     char line[2048];
     int len = snprintf(line, sizeof(line), "%s%s%s\r\n", verb, *arg ? " " : "", arg);
     if (reply != NULL)
+    {
         *reply = '\0';
+    }
     if (len >= (int)sizeof(line))
+    {
         return -1;
+    }
 
     printf("> %s %s\n", verb, strcmp(verb, "PASS") == 0 ? "****" : arg);
     send_string(fileno(control), line);
@@ -219,10 +241,14 @@ static int parse_pasv(const char *text, char ip[16], int *port)
 {
     unsigned v[6];
     if (sscanf(text, "227%*[^0-9]%u,%u,%u,%u,%u,%u", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) != 6)
+    {
         return -1;
+    }
     for (int i = 0; i < 6; i++)
         if (v[i] > 255)
+        {
             return -1;
+        }
     snprintf(ip, 16, "%u.%u.%u.%u", v[0], v[1], v[2], v[3]);
     *port = v[4] * 256 + v[5];
     return 0;
@@ -233,7 +259,9 @@ static long long save_file(int data, const char *filename)
 {
     FILE *file = fopen(filename, "wb");
     if (file == NULL)
+    {
         fail("criar ficheiro local", strerror(errno));
+    }
 
     char buffer[4096];
     long long total = 0;
@@ -241,13 +269,19 @@ static long long save_file(int data, const char *filename)
     while ((n = read(data, buffer, sizeof(buffer))) > 0)
     {
         if (fwrite(buffer, 1, n, file) != (size_t)n)
+        {
             fail("escrever ficheiro local", strerror(errno));
+        }
         total += n;
     }
     if (n < 0)
+    {
         fail("transferência", strerror(errno));
+    }
     if (fclose(file) != 0)
+    {
         fail("escrever ficheiro local", strerror(errno));
+    }
     return total;
 }
 
@@ -261,7 +295,9 @@ int main(int argc, char *argv[])
 
     struct url url;
     if (parse_url(argv[1], &url) < 0)
+    {
         fail("URL", "esperado ftp://[<user>:<password>@]<host>[:<port>]/<url-path>");
+    }
 
     char *ip = getip(url.host);
 
@@ -270,32 +306,46 @@ int main(int argc, char *argv[])
     int control_fd = connect_tcp(ip, url.port);
     FILE *control = fdopen(control_fd, "r");
     if (control == NULL)
+    {
         fail("ligação de controlo", strerror(errno));
+    }
     if (ftp_read_reply(control) != 220)
+    {
         fail_reply("ligação de controlo");
+    }
 
     // Autenticação (331 = falta a password)
     int code = ftp_command(control, "USER", url.user);
     if (code == 331)
+    {
         code = ftp_command(control, "PASS", url.password);
+    }
     if (code != 230)
+    {
         fail_reply("autenticação");
+    }
 
     // Modo binário
     if (ftp_command(control, "TYPE", "I") != 200)
+    {
         fail_reply("modo binário");
+    }
 
     // Modo passivo
     char data_ip[16];
     int data_port;
     if (ftp_command(control, "PASV", "") != 227 || parse_pasv(reply, data_ip, &data_port) < 0)
+    {
         fail_reply("modo passivo");
+    }
     printf("Ligação de dados: %s:%d\n", data_ip, data_port);
     int data = connect_tcp(data_ip, data_port);
 
     // Resposta preliminar
     if (ftp_command(control, "RETR", url.path) / 100 != 1)
+    {
         fail_reply("pedido do ficheiro");
+    }
 
     // O ficheiro local só é criado agora, para um RETR recusado não apagar um que já exista.
     char *slash = strrchr(url.path, '/');
@@ -305,7 +355,9 @@ int main(int argc, char *argv[])
 
     // Resposta final
     if (ftp_read_reply(control) / 100 != 2)
+    {
         fail_reply("transferência");
+    }
 
     ftp_command(control, "QUIT", "");
     fclose(control);

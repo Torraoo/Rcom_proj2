@@ -38,7 +38,7 @@ static void fail_reply(const char *phase)
     fail(phase, reply && *reply ? reply : "o servidor não respondeu");
 }
 
-// ---------- URL (RFC 1738) ----------
+// URL (RFC 1738) 
 
 // Descodifica %XX no próprio buffer.
 // Recusa CR, LF e NUL: permitiriam injetar comandos FTP através do URL.
@@ -111,7 +111,7 @@ static int parse_url(char *text, struct url *url)
     return 0;
 }
 
-// ---------- Código fornecido: getip.c ----------
+// Código fornecido: getip.c
 
 // Devolve o IP do host ("a.b.c.d").
 static char *getip(char *hostname)
@@ -129,7 +129,7 @@ static char *getip(char *hostname)
     return inet_ntoa(*((struct in_addr *) h->h_addr));
 }
 
-// ---------- Código fornecido: clientTCP.c ----------
+// Código fornecido: clientTCP.c 
 
 // Liga ao servidor e devolve o socket.
 static int connect_tcp(char *address, int port)
@@ -180,7 +180,7 @@ static void close_tcp(int sockfd)
     }
 }
 
-// ---------- FTP (RFC 959) ----------
+// FTP (RFC 959)
 
 // Lê uma resposta completa. Devolve o código (p. ex. 220) ou -1.
 // Uma resposta com várias linhas começa por "ddd-" e acaba na linha "ddd " com o mesmo código.

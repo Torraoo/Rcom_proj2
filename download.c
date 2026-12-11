@@ -67,7 +67,7 @@ static int url_decode(char *s)
 // Parte o URL em campos, alterando o próprio texto.
 static int parse_url(char *text, struct url *url)
 {
-    static char anonymous[] = "anonymous", anonymous_password[] = "anonymous@";
+    static char anonymous[] = "anonymous", anonymous_password[] = "anonymous";
 
     if (strncmp(text, "ftp://", 6) != 0)
         return -1;

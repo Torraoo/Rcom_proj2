@@ -1,5 +1,4 @@
 // RCOM 2026/2027 - Lab 2, Parte 1
-// Cliente FTP (RFC 959) que descarrega um ficheiro para o diretório atual.
 // Uso: ./download ftp://[<user>:<password>@]<host>[:<port>]/<url-path>
 
 #include <arpa/inet.h>
@@ -22,7 +21,6 @@ struct url
     int port;
 };
 
-// Última linha da última resposta do servidor.
 static char *reply = NULL;
 static size_t reply_size = 0;
 
@@ -38,7 +36,6 @@ static void fail_reply(const char *phase)
     fail(phase, reply && *reply ? reply : "o servidor não respondeu");
 }
 
-// URL (RFC 1738) 
 
 // Descodifica %XX no próprio buffer.
 // Recusa CR, LF e NUL: permitiriam injetar comandos FTP através do URL.
@@ -112,8 +109,6 @@ static int parse_url(char *text, struct url *url)
 }
 
 // Código fornecido: getip.c
-
-// Devolve o IP do host ("a.b.c.d").
 static char *getip(char *hostname)
 {
     struct hostent *h;
@@ -129,9 +124,7 @@ static char *getip(char *hostname)
     return inet_ntoa(*((struct in_addr *) h->h_addr));
 }
 
-// Código fornecido: clientTCP.c 
-
-// Liga ao servidor e devolve o socket.
+// Código fornecido: clientTCP.c
 static int connect_tcp(char *address, int port)
 {
     int sockfd;
@@ -140,15 +133,15 @@ static int connect_tcp(char *address, int port)
     /*server address handling*/
     bzero((char *) &server_addr, sizeof(server_addr));
     server_addr.sin_family = AF_INET;
-    server_addr.sin_addr.s_addr = inet_addr(address);    /*32 bit Internet address network byte ordered*/
-    server_addr.sin_port = htons(port);        /*server TCP port must be network byte ordered */
+    server_addr.sin_addr.s_addr = inet_addr(address);
+    server_addr.sin_port = htons(port);
 
-    /*open a TCP socket*/
+    // Open a TCP socket
     if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
         perror("socket()");
         exit(-1);
     }
-    /*connect to the server*/
+    // Connect to the server
     if (connect(sockfd,
                 (struct sockaddr *) &server_addr,
                 sizeof(server_addr)) < 0) {
@@ -162,7 +155,7 @@ static void send_string(int sockfd, char *buf)
 {
     size_t bytes;
 
-    /*send a string to the server*/
+    // Send a string to the server
     bytes = write(sockfd, buf, strlen(buf));
     if (bytes > 0)
         printf("Bytes escritos %ld\n", bytes);
@@ -179,8 +172,6 @@ static void close_tcp(int sockfd)
         exit(-1);
     }
 }
-
-// FTP (RFC 959)
 
 // Lê uma resposta completa. Devolve o código (p. ex. 220) ou -1.
 // Uma resposta com várias linhas começa por "ddd-" e acaba na linha "ddd " com o mesmo código.
@@ -272,10 +263,8 @@ int main(int argc, char *argv[])
     if (parse_url(argv[1], &url) < 0)
         fail("URL", "esperado ftp://[<user>:<password>@]<host>[:<port>]/<url-path>");
 
-    // DNS
     char *ip = getip(url.host);
 
-    // Ligação de controlo. Sem SIGPIPE: se o servidor a fechar, queremos um erro no envio.
     signal(SIGPIPE, SIG_IGN);
     printf("Ligação de controlo: %s:%d\n", ip, url.port);
     int control_fd = connect_tcp(ip, url.port);
@@ -292,11 +281,11 @@ int main(int argc, char *argv[])
     if (code != 230)
         fail_reply("autenticação");
 
-    // Modo binário, para os bytes chegarem sem conversões
+    // Modo binário
     if (ftp_command(control, "TYPE", "I") != 200)
         fail_reply("modo binário");
 
-    // Modo passivo: o servidor diz a que IP e porta ligar
+    // Modo passivo
     char data_ip[16];
     int data_port;
     if (ftp_command(control, "PASV", "") != 227 || parse_pasv(reply, data_ip, &data_port) < 0)
@@ -304,7 +293,7 @@ int main(int argc, char *argv[])
     printf("Ligação de dados: %s:%d\n", data_ip, data_port);
     int data = connect_tcp(data_ip, data_port);
 
-    // Resposta preliminar 1xy: o servidor vai começar a enviar
+    // Resposta preliminar
     if (ftp_command(control, "RETR", url.path) / 100 != 1)
         fail_reply("pedido do ficheiro");
 
@@ -314,7 +303,7 @@ int main(int argc, char *argv[])
     long long bytes = save_file(data, filename);
     close_tcp(data);
 
-    // Resposta final 2xy: o servidor confirma que enviou tudo
+    // Resposta final
     if (ftp_read_reply(control) / 100 != 2)
         fail_reply("transferência");
 
